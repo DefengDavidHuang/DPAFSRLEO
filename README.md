@@ -76,6 +76,75 @@ Tests:
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
+## Bistatic forward-scatter model
+
+The simulation uses two distinct scattering models in the two zones; both
+are implemented in `leofsr/`.
+
+**Zone B (far field, point-scatterer model in `leofsr/scattering.py` and
+`leofsr/zone_b.py`).**
+The target is treated as a single point scatterer with an empirical
+bistatic radar cross section (RCS) tied to its geometric shadow area
+$A_\mathrm{shadow}$. Following the standard forward-scatter
+relation~(see e.g. Glaser 1985, Chernyak),
+
+$$
+\sigma_b \;=\; k_\mathrm{bistatic}\,\frac{4\pi\,A_\mathrm{shadow}^2}{\lambda^2},
+$$
+
+where $k_\mathrm{bistatic}\in[0,1]$ is a unitless coefficient that scales
+the ideal opaque-aperture forward-scatter peak ($k_\mathrm{bistatic}=1$
+corresponds to a perfectly opaque, perfectly flat shadow; smaller values
+model non-ideal targets). The default value used in the paper is
+
+$$
+k_\mathrm{bistatic} = 0.1,
+$$
+
+set in `SimulationConfig.k_bistatic` and exposed on the
+`scripts/run_main.py` CLI.
+
+The one-way scattered complex gain that multiplies the direct-path
+amplitude in the URA snapshot model is
+
+$$
+g_t \;=\; \frac{\sqrt{\sigma_b/(4\pi)}}{r_{TR}}
+      \;=\; \frac{\sqrt{k_\mathrm{bistatic}}\,A_\mathrm{shadow}}{\lambda\,r_{TR}},
+$$
+
+with $r_{TR}$ the target-to-receiver-node range. The simulated
+Zone-B snapshot at node $(m,n)$ and slow-time index $\ell$ is therefore
+
+$$
+\mathbf x_{m,n}[\ell] \;=\; \alpha_\mathrm{D}[\ell]\,\mathbf a_\mathrm{D}
+        \;+\; g_t\,\alpha_\mathrm{D}[\ell]\,\mathbf a_{\mathrm{S},m,n}
+        \;+\; \boldsymbol\eta,
+$$
+
+i.e. the scattered amplitude $\alpha_\mathrm{S}[\ell] = g_t\,\alpha_\mathrm{D}[\ell]$
+in the paper's notation. This point-scatterer model drives the MUSIC
+DoA estimation, multi-node triangulation, and Kalman tracking pipeline.
+
+**Zone A (near field, Fresnel–Kirchhoff diffraction in `leofsr/zone_a.py`).**
+When the target is in or near the first-order Fresnel zone of a node,
+the point-scatterer assumption breaks down. The simulator instead
+computes the FSSR directly from the Fresnel–Kirchhoff diffraction
+integral with Babinet's principle, applied to the pixelwise shadow
+profile $F(x',z')\in\{0,1\}$:
+
+$$
+\bar\gamma_{m,n}(t) \;=\; 1 \;+\; \frac{j}{\lambda\,\Delta y_{m,n}(t)}
+  \!\!\iint_{\text{target plane}}\!\!
+   F(x',z')\,
+   e^{j\pi[(\Delta x_{m,n}-x')^2 + (\Delta z_{m,n}-z')^2]/(\lambda\,\Delta y_{m,n})}
+   \,dx'\,dz'.
+$$
+
+No empirical RCS coefficient enters this model: the Fresnel integral
+produces the correct diffraction amplitude directly from the geometric
+shadow. Consequently $k_\mathrm{bistatic}$ does **not** appear in the
+Zone-A FSSR forward model used by Algorithms 2 and 3.
+
 ## Default parameters
 
 The default `SimulationConfig` matches Table I of the paper:
