@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Generated outputs
+figures/
+*.png
+!docs/**/*.png
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
